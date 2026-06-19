@@ -1,0 +1,31 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "smarttruckapp",
+          "appId": "1:77654712074:android:aa1ed2ea0bf23decee64f3",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "smarttruckapp",
+          "configurations": {
+            "android": "1:77654712074:android:aa1ed2ea0bf23decee64f3",
+            "ios": "1:77654712074:ios:6d8ba460c9c1f06dee64f3",
+            "macos": "1:77654712074:ios:6d8ba460c9c1f06dee64f3",
+            "web": "1:77654712074:web:bc7b31eb9e8aada5ee64f3",
+            "windows": "1:77654712074:web:5f8843beeef5e350ee64f3"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "asia-southeast1",
+    "rules": "(firestore.rules)",
+    "indexes": "firestore.indexes.json"
+  }
+}

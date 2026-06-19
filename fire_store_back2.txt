@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper functions ─────────────────────────────────────────────────
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function currentUid() {
+      return request.auth.uid;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(currentUid())).data;
+    }
+
+    function role() {
+      return getUserData().role;
+    }
+
+    function isDriver() {
+      return isSignedIn() && role() == 'driver';
+    }
+
+    function isCustomer() {
+      return isSignedIn() && role() == 'customer';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && role() == 'admin';
+    }
+
+    function isChatParticipant(bookingId) {
+      let booking = get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      return isSignedIn() && (
+        isAdmin()
+        || booking.assigned_driver_id == currentUid()
+        || booking.userId == currentUid()
+      );
+    }
+
+    // ─── users ────────────────────────────────────────────────────────────
+    // customer: read own + others (to see driver info)
+    // driver:   read own + others (to see customer info)
+    // admin:    full access
+    // update:   own profile only (driver updates location, isOnline, etc.)
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && currentUid() == userId;
+      allow update: if isSignedIn() && currentUid() == userId;
+      allow delete: if isAdmin();
+    }
+
+    // ─── bookings ─────────────────────────────────────────────────────────
+    // customer: create + read/update own bookings
+    // driver:   read all (to see job list) + update any (accept/reject/status)
+    // admin:    full access
+
+    match /bookings/{bookingId} {
+      allow read: if isSignedIn() && (
+        isAdmin()
+        || isDriver()
+        || resource.data.userId == currentUid()
+      );
+      allow create: if isCustomer() || isAdmin();
+      allow update: if isSignedIn() && (
+        isAdmin()
+        || isDriver()
+        || resource.data.userId == currentUid()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ─── chats ────────────────────────────────────────────────────────────
+    // only the assigned driver + booking customer can read/write
+
+    match /chats/{bookingId} {
+      allow read, write: if isChatParticipant(bookingId);
+
+      match /messages/{messageId} {
+        allow read, write: if isChatParticipant(bookingId);
+      }
+    }
+
+    // ─── trucks ───────────────────────────────────────────────────────────
+    // all signed-in users read (booking form, truck info display)
+    // driver can update own assigned truck (status, current_booking_id)
+    // admin full access
+
+    match /trucks/{truckId} {
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isDriver() && resource.data.assigned_driver_id == currentUid());
+    }
+
+    // ─── truck_types ──────────────────────────────────────────────────────
+    // all signed-in users read (booking form dropdowns)
+    // admin full access
+
+    match /truck_types/{typeId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ─── dispatch_logs ────────────────────────────────────────────────────
+    // driver reads own logs
+    // admin full access
+
+    match /dispatch_logs/{logId} {
+      allow read: if isAdmin()
+        || (isDriver() && resource.data.assigned_driver_id == currentUid());
+      allow create, update, delete: if isAdmin();
+    }
+
+  }
+}
